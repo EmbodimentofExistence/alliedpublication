@@ -15,8 +15,14 @@ class BookChildCategoryController extends Controller
     {
         $bookChildCategory = DB::table('book_child_categories')
             ->join('book_categories', 'book_categories.id', '=', 'book_child_categories.book_cat_id')
-            ->join('book_sub_categories', 'book_categories.id', '=', 'book_sub_categories.book_cat_id')
-            ->select('book_sub_categories.*', 'book_categories.title as category_title', 'book_categories.display_order as sub_display_order', 'book_child_categories.*')
+            ->join('book_sub_categories', 'book_sub_categories.id', '=', 'book_child_categories.book_sub_cat_id')
+            ->select(
+                'book_child_categories.*',
+                'book_categories.title as category_title',
+                'book_sub_categories.sub_title'
+            )
+            ->orderBy('book_child_categories.display_order')
+            ->orderBy('book_child_categories.id')
             ->get();
 
         $groupedBookChildCategory = $bookChildCategory->groupBy('id');
@@ -69,7 +75,7 @@ class BookChildCategoryController extends Controller
      */
     public function edit(BookChildCategory $bookChildCategory)
     {
-        //
+        abort(404);
     }
 
     /**
@@ -77,7 +83,7 @@ class BookChildCategoryController extends Controller
      */
     public function update(Request $request, BookChildCategory $bookChildCategory)
     {
-        //
+        abort(404);
     }
 
     /**

@@ -3,214 +3,157 @@
 namespace App\Http\Controllers;
 
 use App\Models\PublicUser;
-use DB;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\Rule;
 
 class PublicUserController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        //
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-
     public function store(Request $request)
     {
-        
-        $request->validate([
-            'name' => 'required|string',
-            'email' => 'required|email',
-            'mobile_number' => 'required|numeric',
-            'password' => 'required|string',
-            'user_district' => 'required',
-            'user_city' => 'required|string',
-            'user_school' => 'required|string',
-            'user_category' => 'required',
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email:rfc', 'max:255', Rule::unique('public_users', 'email')],
+            'mobile_number' => ['required', 'string', 'max:20', Rule::unique('public_users', 'mobile_number')],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'user_district' => ['required', 'integer', 'exists:user_districts,id'],
+            'user_city' => ['required', 'string', 'max:120'],
+            'user_school' => ['required', 'string', 'max:180'],
+            'user_category' => ['required', 'integer', 'exists:user_roles,id'],
         ]);
 
-        $checkEmail = DB::table('public_users')->where('email', $request->email)->first();
-        if ($checkEmail) {
-            return redirect()->back()->with('message', 'You have already registered with this email');
-        }
+        $googleProfile = $request->session()->get('google_profile');
 
-        $checkPhone = DB::table('public_users')->where('mobile_number', $request->mobile_number)->first();
-        if ($checkPhone) {
-            return redirect()->back()->with('message', 'Mobile Number already exists in the system');
-        }
+        $user = PublicUser::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'mobile_number' => $validated['mobile_number'],
+            'password' => Hash::make($validated['password']),
+            'user_district' => $validated['user_district'],
+            'user_city' => $validated['user_city'],
+            'user_school' => $validated['user_school'],
+            'user_category' => $validated['user_category'],
+            'status' => 0,
+            'google_id' => is_array($googleProfile) && ($googleProfile['email'] ?? null) === $validated['email']
+                ? ($googleProfile['id'] ?? null)
+                : null,
+        ]);
 
-        $password = Hash::make($request->password);
+        $request->session()->forget('google_profile');
 
-        $publicUser = new PublicUser();
-        $publicUser->name = $request->input('name');
-        $publicUser->email = $request->input('email');
-        $publicUser->mobile_number = $request->input('mobile_number');
-        $publicUser->password = $password;
-        $publicUser->user_district = $request->input('user_district');
-        $publicUser->user_city = $request->input('user_city');
-        $publicUser->user_school = $request->input('user_school');
-        $publicUser->status = 0;
-        $publicUser->user_catagory = $request->input('user_category');
-        $publicUser->save();
-        $request->session()->put('sessionUserPassword', $password);
-
-        return redirect('/login')->with('message', 'You have been registered successfully');
+        return redirect()->route('login')->with('message', 'Registration submitted successfully. An administrator must approve your account before you can sign in.');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(PublicUser $publicUser)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(PublicUser $publicUser)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, PublicUser $publicUser)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(PublicUser $publicUser)
-    {
-        //
-    }
     public function login(Request $request)
     {
-        $request->validate([
-            'useremail' => 'required|email',
-            'userpassword' => 'required',
+        $credentials = $request->validate([
+            'useremail' => ['required', 'email'],
+            'userpassword' => ['required', 'string'],
         ]);
 
-        $email = $request->useremail;
-        $password = $request->userpassword;
+        $user = PublicUser::where('email', $credentials['useremail'])->first();
 
-        $user = PublicUser::where('email', $email)->first();
-
-        if ($user) {
-            if (Hash::check($password, $user->password)) {
-                $request->session()->put('sessionUserPassword', $user->password);
-                $request->session()->save();
-                return redirect('/');
-            } else {
-                return redirect()->back()->withErrors(['userpassword' => 'Password is incorrect.']);
-            }
-        } else {
-            return redirect()->back()->withErrors(['useremail' => 'Email is incorrect or does not exist.']);
+        if ($user && (int) $user->status !== 1) {
+            return back()->withErrors(['useremail' => 'Your account is awaiting administrator approval.']);
         }
+
+        if (! Auth::guard('web')->attempt([
+            'email' => $credentials['useremail'],
+            'password' => $credentials['userpassword'],
+            'status' => 1,
+        ], $request->boolean('remember'))) {
+            return back()->withErrors(['useremail' => 'The provided credentials are incorrect.'])->onlyInput('useremail');
+        }
+
+        $request->session()->regenerate();
+
+        return redirect()->intended('/');
+    }
+
+    public function logout(Request $request)
+    {
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect('/');
     }
 
     public function forgetPassword(Request $request)
     {
-        $email = $request->email;
-        $user = PublicUser::where('email', $email)->first();
-        if (!$user) {
-            return redirect()->back()->with('message', 'This email is not registered yet!');
-        }
-        $request->session()->put('sessionUserEmail', $user->email);
-        $request->session()->save();
-        $data = [
-            'url' => url('/changepassword'),
-            'email' => $request->email,
-        ];
-        Mail::send('frontend.emailtemplate.forgetpassword', $data, function ($message) use ($data) {
-            $message->to($data['email']);
-            $message->from(env('MAIL_USERNAME'));
-            $message->subject('Send Link');
-        });
+        $request->validate(['email' => ['required', 'email']]);
 
-        return redirect()->back()->with('message', 'Please check your mail');
+        Password::broker('public_users')->sendResetLink($request->only('email'));
+
+        return back()->with('message', 'If an account exists for that email, a password reset link has been sent.');
     }
+
+    public function showResetForm(Request $request, string $token)
+    {
+        return view('frontend.changepassword', [
+            'token' => $token,
+            'email' => $request->query('email', ''),
+        ]);
+    }
+
     public function updatePassword(Request $request)
     {
-        $request->validate([
-            'password' => 'required|min:6',
+        $validated = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $user = PublicUser::where('email', session()->get('sessionUserEmail'))->first();
-        if (!$user) {
-            return redirect()->back()->with('success', 'User not found');
-        }
+        $status = Password::broker('public_users')->reset(
+            $validated,
+            function (PublicUser $user, string $password) {
+                $user->forceFill([
+                    'password' => Hash::make($password),
+                    'remember_token' => null,
+                ])->save();
+            }
+        );
 
-        if (Hash::check($request->password, $user->password)) {
-            return redirect()->back()->with('success', 'Old password cannot be your new password');
-        }
-
-        $user->password = Hash::make($request->password);
-        $user->save();
-        $request->session()->put('sessionUserPassword', $user->email);
-
-        return redirect('/login')->with('success', 'Your password has been changed successfully');
+        return $status === Password::PASSWORD_RESET
+            ? redirect()->route('login')->with('message', 'Your password has been reset successfully. You can now sign in.')
+            : back()->withErrors(['email' => 'This password reset link is invalid or expired.']);
     }
-    public function getPublicUserDetails(Request $request)
+
+    public function getPublicUserDetails()
     {
-        $user = \DB::table('public_users')
-            ->select('*')
-            ->where('password', session()->get('sessionUserPassword'))
-            ->get();
+        $publicUsersDetails = Auth::guard('web')->user();
 
-        if (count($user) > 0) {
-            $id = $user[0]->id;
-
-            $publicUsersDetails = \DB::table('public_users')
-                ->where('id', '=', @$user[0]->id)
-                ->select('*')
-                ->first();
-
-            return view('frontend.dashboard', compact('publicUsersDetails'))->with('status', 'Successful!');
-        } else {
-            return redirect('/login')->withErrors(['msg' => 'User not found. Please login or register.']);
-        }
+        return view('frontend.dashboard', compact('publicUsersDetails'));
     }
+
     public function acceptuser()
     {
         $acceptUser = DB::table('public_users')
-        ->join('user_districts', 'public_users.user_district', '=', 'user_districts.id')
-        ->join('user_roles', 'public_users.user_catagory', '=', 'user_roles.id')
-        ->select('public_users.*','user_districts.title as district_title','user_roles.title as role_title')
-        ->where('public_users.status',0)->get();
-        
-        $acceptUserData = DB::table('public_users')->join('user_districts', 'public_users.user_district', '=', 'user_districts.id')
-        ->join('user_roles', 'public_users.user_catagory', '=', 'user_roles.id')
-        ->select('public_users.*','user_districts.title as district_title','user_roles.title as role_title')
-        ->where('public_users.status',1)->get();
-        return view('backend.acceptuser', compact('acceptUser','acceptUserData'));
-    }
-    
-    public function updateUser(Request $request, $id)
-{
-    $acceptUser = PublicUser::findOrFail($id);
-    $acceptUser->status = 1;
-    $acceptUser->save();
+            ->join('user_districts', 'public_users.user_district', '=', 'user_districts.id')
+            ->join('user_roles', 'public_users.user_category', '=', 'user_roles.id')
+            ->select('public_users.*', 'user_districts.title as district_title', 'user_roles.title as role_title')
+            ->where('public_users.status', 0)
+            ->get();
 
-    return redirect('/acceptuser')->with('message', 'User has been accepted successfully');
-}
+        $acceptUserData = DB::table('public_users')
+            ->join('user_districts', 'public_users.user_district', '=', 'user_districts.id')
+            ->join('user_roles', 'public_users.user_category', '=', 'user_roles.id')
+            ->select('public_users.*', 'user_districts.title as district_title', 'user_roles.title as role_title')
+            ->where('public_users.status', 1)
+            ->get();
+
+        return view('backend.acceptuser', compact('acceptUser', 'acceptUserData'));
+    }
+
+    public function updateUser(Request $request, $id)
+    {
+        $acceptUser = PublicUser::findOrFail($id);
+        $acceptUser->status = 1;
+        $acceptUser->save();
+
+        return redirect('/acceptuser')->with('message', 'User has been accepted successfully');
+    }
 }

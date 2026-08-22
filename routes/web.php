@@ -17,175 +17,95 @@ use App\Http\Controllers\FooterController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\BookController;
 use App\Http\Controllers\AuthController;
-/*
-|--------------------------------------------------------------------------
-| Web Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "web" middleware group. Make something great!
-|
-*/
+use App\Http\Controllers\AdminUserController;
 
-Route::get('/', function () {
-    return view('frontend.main');
-});
-Route::get('/aboutus', function () {
-    return view('frontend.about');
-});
-Route::get('/services', function () {
-    return view('frontend.service');
-});
-Route::get('/contactus', function () {
-    return view('frontend.contact');
-});
-Route::get('/books', function () {
-    return view('frontend.books');
-});
-Route::get('/login', function () {
-    return view('frontend.login');
-});
-Route::get('/register', function () {
-    return view('frontend.register');
-});
-Route::get('/forgetpassword', function () {
-    return view('frontend.forgetpassword');
-});
-Route::get('/changepassword', function () {
-    return view('frontend.changepassword');
-});
-Route::get('/userdashboard', function () {
-    return view('frontend.dashboard');
-});
-Route::get('/admin-dashboard', function () {
-    return view('backend.main');
-});
-
-Route::get('/childCatagory', function () {
-    return view('backend.childcatagory');
-});
-Route::get('/adminlogin', function () {
-    return view('backend.login');
-});
-Route::get('/admin-dashboard', function () {
-    return view('backend.dashboard');
-});
-
-
-Route::get('/login/google',[AuthController::class, 'redirectToGoogle']);
-Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback']);
-
-
-
-Route::post('/addContactForm', [MailController::class, 'sendContactForm']);
-
-//Route for the user register
-Route::post('/registerUser', [PublicUserController::class, 'store']);
-Route::post('/user-login', [PublicUserController::class, 'login']);
-Route::get('/logout-user', function () {
-    session()->forget('sessionUserPassword');
-    return redirect('/');
-});
-//Route for public users
-Route::post('/changeUserPassword', [PublicUserController::class, 'updatePassword']);
-Route::get('/userdashboard', [PublicUserController::class, 'getPublicUserDetails']);
-Route::post('/user-forgetpassword', [PublicUserController::class, 'forgetPassword']);
-//Route for services
-Route::post('/postServices', [ServicesController::class, 'store']);
-Route::get('/admin-services', [ServicesController::class, 'index']);
-Route::get('/editservicesData/{id}', [ServicesController::class, 'edit']);
-Route::post('/updateservicesData/{id}', [ServicesController::class, 'update']);
-Route::get('/deleteServicesData/{id}', [ServicesController::class, 'destroy']);
-
-//Route for catagory
-Route::post('/postCatagory', [BookCategoryController::class, 'store']);
-Route::get('/catagory', [BookCategoryController::class, 'index']);
-Route::get('/deleteCatagory/{id}', [BookCategoryController::class, 'destroy']);
-Route::get('/editCategory/{id}', [BookCategoryController::class, 'edit']);
-Route::post('/updateCategory/{id}', [BookCategoryController::class, 'update']);
-
-//Route for sub catagory
-Route::post('/postsubCatagory', [BookSubCategoryController::class, 'store']);
-Route::get('/subCatagory', [BookSubCategoryController::class, 'index']);
-Route::get('/deleteSubCatagory/{id}', [BookSubCategoryController::class, 'destroy']);
-Route::get('/editsubCategory/{id}', [BookSubCategoryController::class, 'edit']);
-Route::post('/updateSubCategory/{id}', [BookSubCategoryController::class, 'update']);
-
-//Route for child catagory
-Route::post('/postchildCatagory', [BookChildCategoryController::class, 'store']);
-Route::get('/childCatagory', [BookChildCategoryController::class, 'index']);
-Route::get('/deletechildCatagory/{id}', [BookChildCategoryController::class, 'destroy']);
-
-//Route for author
-Route::post('/postAuthor', [AuthorController::class, 'store']);
-Route::get('/author', [AuthorController::class, 'index']);
-Route::get('/deleteAuthor/{id}', [AuthorController::class, 'destroy']);
-Route::get('/editAuthor/{id}', [AuthorController::class, 'edit']);
-Route::post('/updateAuthor/{id}', [AuthorController::class, 'update']);
-
-//Route for the data of frontend.
+Route::get('/', [FrontendController::class, 'getHomePage']);
+Route::get('/aboutus', fn () => view('frontend.about'));
 Route::get('/services', [FrontendController::class, 'getServices']);
+Route::get('/contactus', fn () => view('frontend.contact'));
 Route::get('/books', [FrontendController::class, 'getBooksData']);
 Route::get('/searchresults', [FrontendController::class, 'getSearchResults']);
-Route::get('/', [FrontendController::class, 'getHomePage']);
-Route::get('/register', [FrontendController::class, 'forRegisteration']);
+Route::get('/register', [FrontendController::class, 'forRegisteration'])->name('register');
+Route::get('/login', fn () => view('frontend.login'))->name('login');
+Route::get('/forgetpassword', fn () => view('frontend.forgetpassword'))->name('password.request');
+Route::post('/addContactForm', [MailController::class, 'sendContactForm']);
+Route::post('/registerUser', [PublicUserController::class, 'store'])->middleware('throttle:10,1')->name('registerUser');
+Route::post('/user-login', [PublicUserController::class, 'login'])->middleware('throttle:6,1')->name('user-login');
+Route::post('/user-forgetpassword', [PublicUserController::class, 'forgetPassword'])->middleware('throttle:6,1')->name('password.email');
+Route::get('/changepassword/{token}', [PublicUserController::class, 'showResetForm'])->name('password.reset');
+Route::post('/changeUserPassword', [PublicUserController::class, 'updatePassword'])->middleware('throttle:6,1')->name('password.update');
+Route::get('/login/google', [AuthController::class, 'redirectToGoogle']);
+Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback']);
 
+Route::middleware('auth:web')->group(function () {
+    Route::get('/userdashboard', [PublicUserController::class, 'getPublicUserDetails']);
+    Route::post('/logout-user', [PublicUserController::class, 'logout'])->name('logout');
+});
 
+Route::get('/adminlogin', fn () => view('backend.login'))->name('admin.login');
+Route::post('/admin-login', [AdminUserController::class, 'login'])->middleware('throttle:6,1')->name('admin.authenticate');
 
-//Route for user roles
-Route::post('/postUserRoles', [UserRoleController::class, 'store']);
-Route::get('/userrole', [UserRoleController::class, 'index']);
-Route::get('/deleteUserRole/{id}', [UserRoleController::class, 'destroy']);
-Route::get('/editUserRole/{id}', [UserRoleController::class, 'edit']);
-Route::post('/updateUserRole/{id}', [UserRoleController::class, 'update']);
-
-//Route for user district
-Route::post('/postUserDistrict', [UserDistrictController::class, 'store']);
-Route::get('/userdistrict', [UserDistrictController::class, 'index']);
-Route::get('/editUserDistrict/{id}', [UserDistrictController::class, 'edit']);
-Route::post('/updateUserDistrict/{id}', [UserDistrictController::class, 'update']);
-Route::get('/deleteUserDistrict/{id}', [UserDistrictController::class, 'destroy']);
-
-
-//Route for the slider images
-Route::post('/postSliderImages', [SliderImagesController::class, 'store']);
-Route::get('/sliderimages', [SliderImagesController::class, 'index']);
-Route::get('/deleteSliderImages/{id}', [SliderImagesController::class, 'destroy']);
-Route::get('/editSliderImages/{id}', [SliderImagesController::class, 'edit']);
-Route::post('/updateSliderImages/{id}', [SliderImagesController::class, 'update']);
-
-
-//Route for the reviews
-Route::post('/postReviews', [TestimonialsController::class, 'store']);
-Route::get('/reviews', [TestimonialsController::class, 'index']);
-Route::get('/deleteReviews/{id}', [TestimonialsController::class, 'destroy']);
-Route::get('/editReviews/{id}', [TestimonialsController::class, 'edit']);
-Route::post('/updateReviews/{id}', [TestimonialsController::class, 'update']);
-
-
-//Route for dynamic footer
-Route::post('/postFooters', [FooterController::class, 'store']);
-Route::get('/footers', [FooterController::class, 'index']);
-Route::get('/deleteFooters/{id}', [FooterController::class, 'destroy']);
-Route::get('/editFooters/{id}', [FooterController::class, 'edit']);
-Route::post('/updateFooters/{id}', [FooterController::class, 'update']);
-
-//Route for teams
-Route::post('/postTeams', [TeamController::class, 'store']);
-Route::get('/team', [TeamController::class, 'index']);
-Route::get('/deleteteam/{id}', [TeamController::class, 'destroy']);
-Route::get('/editteam/{id}', [TeamController::class, 'edit']);
-Route::post('/updateTeams/{id}', [TeamController::class, 'update']);
-
-//Route for admins
-Route::get('/acceptuser', [PublicUserController::class, 'acceptuser']);
-Route::post('/updateUser/{id}', [PublicUserController::class, 'updateUser']);
-
-
-//Route for books
-Route::post('/postBooks', [BookController::class, 'store']);
-Route::get('/addbooks', [BookController::class, 'index']);
-Route::get('/deleteBooks/{id}', [BookController::class, 'destroy']);
-Route::get('/editBooks/{id}', [BookController::class, 'edit']);
-Route::post('/updateBooks/{id}', [BookController::class, 'update']);
+Route::middleware('auth:admin')->group(function () {
+    Route::post('/admin-logout', [AdminUserController::class, 'logout'])->name('admin.logout');
+    Route::get('/admin-dashboard', fn () => view('backend.dashboard'))->name('admin.dashboard');
+    Route::get('/admin-services', [ServicesController::class, 'index']);
+    Route::post('/postServices', [ServicesController::class, 'store']);
+    Route::get('/editservicesData/{id}', [ServicesController::class, 'edit']);
+    Route::post('/updateservicesData/{id}', [ServicesController::class, 'update']);
+    Route::post('/deleteServicesData/{id}', [ServicesController::class, 'destroy']);
+    Route::get('/catagory', [BookCategoryController::class, 'index']);
+    Route::post('/postCatagory', [BookCategoryController::class, 'store']);
+    Route::get('/editCategory/{id}', [BookCategoryController::class, 'edit']);
+    Route::post('/updateCategory/{id}', [BookCategoryController::class, 'update']);
+    Route::post('/deleteCatagory/{id}', [BookCategoryController::class, 'destroy']);
+    Route::get('/subCatagory', [BookSubCategoryController::class, 'index']);
+    Route::post('/postsubCatagory', [BookSubCategoryController::class, 'store']);
+    Route::get('/editsubCategory/{id}', [BookSubCategoryController::class, 'edit']);
+    Route::post('/updateSubCategory/{id}', [BookSubCategoryController::class, 'update']);
+    Route::post('/deleteSubCatagory/{id}', [BookSubCategoryController::class, 'destroy']);
+    Route::get('/childCatagory', [BookChildCategoryController::class, 'index']);
+    Route::post('/postchildCatagory', [BookChildCategoryController::class, 'store']);
+    Route::post('/deletechildCatagory/{id}', [BookChildCategoryController::class, 'destroy']);
+    Route::get('/author', [AuthorController::class, 'index']);
+    Route::post('/postAuthor', [AuthorController::class, 'store']);
+    Route::get('/editAuthor/{id}', [AuthorController::class, 'edit']);
+    Route::post('/updateAuthor/{id}', [AuthorController::class, 'update']);
+    Route::post('/deleteAuthor/{id}', [AuthorController::class, 'destroy']);
+    Route::get('/userrole', [UserRoleController::class, 'index']);
+    Route::post('/postUserRoles', [UserRoleController::class, 'store']);
+    Route::get('/editUserRole/{id}', [UserRoleController::class, 'edit']);
+    Route::post('/updateUserRole/{id}', [UserRoleController::class, 'update']);
+    Route::post('/deleteUserRole/{id}', [UserRoleController::class, 'destroy']);
+    Route::get('/userdistrict', [UserDistrictController::class, 'index']);
+    Route::post('/postUserDistrict', [UserDistrictController::class, 'store']);
+    Route::get('/editUserDistrict/{id}', [UserDistrictController::class, 'edit']);
+    Route::post('/updateUserDistrict/{id}', [UserDistrictController::class, 'update']);
+    Route::post('/deleteUserDistrict/{id}', [UserDistrictController::class, 'destroy']);
+    Route::get('/acceptuser', [PublicUserController::class, 'acceptuser']);
+    Route::post('/updateUser/{id}', [PublicUserController::class, 'updateUser']);
+    Route::get('/sliderimages', [SliderImagesController::class, 'index']);
+    Route::post('/postSliderImages', [SliderImagesController::class, 'store']);
+    Route::get('/editSliderImages/{id}', [SliderImagesController::class, 'edit']);
+    Route::post('/updateSliderImages/{id}', [SliderImagesController::class, 'update']);
+    Route::post('/deleteSliderImages/{id}', [SliderImagesController::class, 'destroy']);
+    Route::get('/reviews', [TestimonialsController::class, 'index']);
+    Route::post('/postReviews', [TestimonialsController::class, 'store']);
+    Route::get('/editReviews/{id}', [TestimonialsController::class, 'edit']);
+    Route::post('/updateReviews/{id}', [TestimonialsController::class, 'update']);
+    Route::post('/deleteReviews/{id}', [TestimonialsController::class, 'destroy']);
+    Route::get('/footers', [FooterController::class, 'index']);
+    Route::post('/postFooters', [FooterController::class, 'store']);
+    Route::get('/editFooters/{id}', [FooterController::class, 'edit']);
+    Route::post('/updateFooters/{id}', [FooterController::class, 'update']);
+    Route::post('/deleteFooters/{id}', [FooterController::class, 'destroy']);
+    Route::get('/team', [TeamController::class, 'index']);
+    Route::post('/postTeams', [TeamController::class, 'store']);
+    Route::get('/editteam/{id}', [TeamController::class, 'edit']);
+    Route::post('/updateTeams/{id}', [TeamController::class, 'update']);
+    Route::post('/deleteteam/{id}', [TeamController::class, 'destroy']);
+    Route::get('/addbooks', [BookController::class, 'index']);
+    Route::post('/postBooks', [BookController::class, 'store']);
+    Route::get('/editBooks/{id}', [BookController::class, 'edit']);
+    Route::post('/updateBooks/{id}', [BookController::class, 'update']);
+    Route::post('/deleteBooks/{id}', [BookController::class, 'destroy']);
+});

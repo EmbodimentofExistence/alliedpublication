@@ -90,7 +90,7 @@
                     <td>{{$item->user_school}}</td>
                     <td>{{$item->user_city}}</td>
                     <td>{{$item->district_title}}</td>
-                    <td>{{$item->user_catagory}}</td>
+                    <td>{{$item->user_category}}</td>
                     
 
                 </tr>

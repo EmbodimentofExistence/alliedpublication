@@ -46,5 +46,6 @@
             <div class="item"><a href="/footers"><i class="fas fa-table"></i>Footers</a></div>
             <div class="item"><a href="/team"><i class="fas fa-table"></i>Teams</a></div>
             <div class="item"><a href="#"><i class="fas fa-info-circle"></i>About</a></div>
+            <div class="item"><form method="POST" action="{{ route('admin.logout') }}">@csrf<button type="submit" style="background:none;border:0;color:inherit;cursor:pointer;padding:12px 20px;width:100%;text-align:left"><i class="fas fa-sign-out-alt"></i> Logout</button></form></div>
         </div>
     </div>

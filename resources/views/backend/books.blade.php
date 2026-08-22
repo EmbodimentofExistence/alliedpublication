@@ -83,7 +83,7 @@ $author = DB::select("SELECT  id,fullname  FROM authors;");
                                 @endforeach
                             </select>
                         </td>
-                        <td><select name="book_child_catagory">
+                        <td><select name="book_child_category">
                                 @foreach($childCatagory as $item)
                                 @if(old('book_child_catagory') == $item->id)
                                 <option value="{{$item->id}}" selected>{{$item->child_title}}</option>
@@ -161,19 +161,19 @@ $author = DB::select("SELECT  id,fullname  FROM authors;");
 
                     </tr>
                     <tr>
-                        <td><select name="book_catagory">
+                        <td><select name="book_category">
                                 <option> Select the catagory</option>
                                 @foreach($catagory as $item)
                                 <option value="{{$item->id}}">{{$item->title}}</option>
                                 @endforeach
                             </select></td>
-                        <td><select name="book_sub_catagory">
+                        <td><select name="book_sub_category">
                                 <option> Select the sub catagory</option>
                                 @foreach($subCatagory as $item)
                                 <option value="{{$item->id}}">{{$item->sub_title}}</option>
                                 @endforeach
                             </select></td>
-                        <td><select name="book_child_catagory">
+                        <td><select name="book_child_category">
                                 <option> Select the child catagory</option>
                                 @foreach($childCatagory as $item)
                                 <option value="{{$item->id}}">{{$item->child_title}}</option>
@@ -282,9 +282,18 @@ $('.close-btn').click(function() {
 });
 
 function confirmDelete(url) {
-    if (confirm("Are you sure you want to delete this item?")) {
-        window.location.href = url;
-    }
+    if (!confirm("Are you sure you want to delete this item?")) return;
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = url;
+    const token = document.querySelector('meta[name="csrf-token"]');
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "_token";
+    input.value = token ? token.content : "";
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
 }
 </script>
 
