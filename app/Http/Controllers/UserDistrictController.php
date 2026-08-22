@@ -81,7 +81,7 @@ class UserDistrictController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(UserDistrict $userDistrict)
+    public function destroy(UserDistrict $userDistrict, $id)
     {
         {
             DB::table('user_districts')->where('id', $id)->delete();

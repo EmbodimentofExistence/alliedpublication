@@ -149,9 +149,18 @@ $('.close-btn').click(function() {
 });
 
 function confirmDelete(url) {
-    if (confirm("Are you sure you want to delete this item?")) {
-        window.location.href = url;
-    }
+    if (!confirm("Are you sure you want to delete this item?")) return;
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = url;
+    const token = document.querySelector('meta[name="csrf-token"]');
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "_token";
+    input.value = token ? token.content : "";
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
 }
 </script>
 

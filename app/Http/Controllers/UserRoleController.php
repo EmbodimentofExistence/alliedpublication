@@ -52,10 +52,10 @@ class UserRoleController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(UserRole $userRole)
+    public function edit(UserRole $userRole, $id)
     {
         $userRole = DB::table('user_roles')->select('*')->get();
-        $edituserRole = DB::table('user_roles')->select('*')->first();
+        $edituserRole = DB::table('user_roles')->select('*')->where('id', $id)->first();
         return view('backend.userrole', compact('edituserRole', 'userRole'));
     }
 
