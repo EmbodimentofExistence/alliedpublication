@@ -52,10 +52,10 @@ class UserDistrictController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(UserDistrict $userDistrict)
+    public function edit(UserDistrict $userDistrict, $id)
     {
         $userDistrict = DB::table('user_districts')->select('*')->get();
-        $edituserDistrict = DB::table('user_districts')->select('*')->first();
+        $edituserDistrict = DB::table('user_districts')->select('*')->where('id', $id)->first();
         return view('backend.userdistrict', compact('edituserDistrict', 'userDistrict'));
     }
 
